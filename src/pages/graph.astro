@@ -83,7 +83,7 @@ const data = JSON.stringify({ nodes, edges, types: RELATION_TYPES });
         var a = byId[l.source], b = byId[l.target];
         var g = el('g', {});
         el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: relColor[l.type], 'stroke-width': 2, opacity: 0.75 }, g);
-        var t = el('text', { x: (a.x + b.x) / 2, y: (b.y + a.y) / 2 - 5, 'text-anchor': 'middle', 'font-size': 11, fill: relColor[l.type] }, g);
+        var t = el('text', { x: (a.x + b.x) / 2, y: (b.y + a.y) / 2 - 5, 'text-anchor': 'middle', 'font-size': 13, fill: relColor[l.type] }, g);
         t.textContent = l.type;
         return { g: g, type: l.type };
       });
@@ -94,7 +94,7 @@ const data = JSON.stringify({ nodes, edges, types: RELATION_TYPES });
           cx: n.x, cy: n.y, r: 22, fill: n.ghost ? 'none' : color, 'fill-opacity': 0.9,
           stroke: color, 'stroke-width': 2, 'stroke-dasharray': n.ghost ? '5 4' : ''
         }, g);
-        var t = el('text', { x: n.x, y: n.y + 38, 'text-anchor': 'middle', 'font-size': 13, fill: 'currentColor' }, g);
+        var t = el('text', { x: n.x, y: n.y + 38, 'text-anchor': 'middle', 'font-size': 15, fill: 'currentColor' }, g);
         t.textContent = n.title;
         if (n.href) g.addEventListener('click', function () { location.href = n.href; });
       });
@@ -116,6 +116,6 @@ const data = JSON.stringify({ nodes, edges, types: RELATION_TYPES });
   <style>
     #graph { width: 100%; height: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; color: var(--text); }
     .legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
-    .legend-item { background: var(--surface); color: var(--text); border: 2px solid var(--border); border-radius: 999px; padding: 2px 12px; font-size: 0.8rem; cursor: pointer; }
+    .legend :global(.legend-item) { background: var(--surface); color: var(--text); border: 2px solid var(--border); border-radius: 999px; padding: 3px 12px; font-size: 0.9rem; cursor: pointer; }
   </style>
 </Base>

@@ -1,0 +1,267 @@
+---
+// Turns ```mermaid code blocks into a two-mode widget:
+//   eye tab  -> the rendered diagram only
+//   </> tab  -> the source only, editable, with Shiki syntax highlighting
+// Edits are rendered when you switch back to the diagram. Syntax errors are
+// reported while you type and the last good diagram is kept. Edits live in the
+// page only and are lost on reload. Everything follows the light/dark theme.
+---
+<script>
+  type Block = {
+    source: string;
+    rendered: string | null; // source of the diagram currently on screen
+    view: HTMLElement;
+    error: HTMLElement;
+    token: number;
+  };
+
+  const ICON_EYE =
+    '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const ICON_CODE =
+    '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg>';
+  const CHECK_DELAY_MS = 400;
+
+  const pres = document.querySelectorAll<HTMLPreElement>('pre[data-language="mermaid"]');
+  if (pres.length > 0) {
+    const { default: mermaid } = await import('mermaid');
+    const blocks: Block[] = [];
+    let seq = 0;
+
+    // Shiki loads on first use of a code tab, so readers who only look at
+    // diagrams don't download it.
+    type Highlight = (code: string) => string;
+    let highlighter: Promise<Highlight> | null = null;
+    const getHighlighter = () =>
+      (highlighter ??= (async () => {
+        const [{ createHighlighterCore }, { createJavaScriptRegexEngine }] = await Promise.all([
+          import('shiki/core'),
+          import('shiki/engine/javascript'),
+        ]);
+        const hl = await createHighlighterCore({
+          themes: [import('@shikijs/themes/github-light'), import('@shikijs/themes/github-dark')],
+          langs: [import('@shikijs/langs/mermaid')],
+          engine: createJavaScriptRegexEngine(),
+        });
+        const scratch = document.createElement('div');
+        return (code: string) => {
+          scratch.innerHTML = hl.codeToHtml(code, {
+            lang: 'mermaid',
+            themes: { light: 'github-light', dark: 'github-dark' },
+          });
+          return scratch.querySelector('code')?.innerHTML ?? '';
+        };
+      })());
+
+    const isDark = () => {
+      const t = document.documentElement.dataset.theme;
+      if (t === 'dark') return true;
+      if (t === 'light') return false;
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    };
+
+    const configure = () =>
+      mermaid.initialize({ startOnLoad: false, theme: isDark() ? 'dark' : 'neutral', securityLevel: 'strict' });
+
+    const showError = (b: Block, err: unknown) => {
+      b.error.textContent = `语法错误：${(err as Error).message}`;
+      b.error.hidden = false;
+    };
+
+    // Renders the block's current source into its view. On a syntax error the
+    // last good diagram stays and the error bar explains why.
+    const renderBlock = async (b: Block) => {
+      const token = ++b.token;
+      const id = `mermaid-svg-${++seq}`;
+      const source = b.source;
+      try {
+        await mermaid.parse(source);
+        const { svg } = await mermaid.render(id, source);
+        if (token !== b.token) return;
+        b.view.innerHTML = svg;
+        b.rendered = source;
+        b.error.hidden = true;
+      } catch (err) {
+        document.getElementById(`d${id}`)?.remove(); // mermaid's leftover error node
+        if (token !== b.token) return;
+        showError(b, err);
+      }
+    };
+
+    // Syntax check while editing, without rendering.
+    const checkBlock = async (b: Block) => {
+      const source = b.source;
+      try {
+        await mermaid.parse(source);
+        if (source === b.source) b.error.hidden = true;
+      } catch (err) {
+        if (source === b.source) showError(b, err);
+      }
+    };
+
+    const renderAll = async () => {
+      configure();
+      for (const b of blocks) await renderBlock(b);
+    };
+
+    const makeTab = (icon: string, label: string) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.innerHTML = icon;
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('role', 'tab');
+      return btn;
+    };
+
+    pres.forEach((pre) => {
+      const figure = document.createElement('figure');
+      figure.className = 'mermaid-block';
+
+      const bar = document.createElement('div');
+      bar.className = 'mermaid-tabs';
+      bar.setAttribute('role', 'tablist');
+      const tabDiagram = makeTab(ICON_EYE, '查看图表');
+      const tabCode = makeTab(ICON_CODE, '编辑代码');
+      bar.append(tabDiagram, tabCode);
+
+      const view = document.createElement('div');
+      view.className = 'mermaid-view';
+
+      // Editor: a transparent textarea laid exactly over a highlighted <pre>.
+      // Both share font, padding and wrapping, so the caret lines up with the
+      // coloured text underneath.
+      const editor = document.createElement('div');
+      editor.className = 'mermaid-editor';
+      const shown = document.createElement('pre');
+      shown.className = 'mermaid-code';
+      shown.setAttribute('aria-hidden', 'true');
+      const shownCode = document.createElement('code');
+      shown.append(shownCode);
+      const input = document.createElement('textarea');
+      input.spellcheck = false;
+      input.setAttribute('aria-label', 'Mermaid 源码');
+      input.value = (pre.textContent ?? '').replace(/\n$/, '');
+      editor.append(shown, input);
+
+      const error = document.createElement('p');
+      error.className = 'mermaid-error';
+      error.hidden = true;
+
+      figure.append(bar, error, view, editor);
+      pre.replaceWith(figure);
+
+      const block: Block = { source: input.value, rendered: null, view, error, token: 0 };
+      blocks.push(block);
+
+      let highlight: Highlight | null = null;
+      const paint = () => {
+        if (!highlight) {
+          shownCode.textContent = input.value;
+        } else {
+          shownCode.innerHTML = highlight(input.value);
+        }
+        // A trailing newline needs a visible line so the overlay keeps its height.
+        if (input.value.endsWith('\n')) shownCode.append('\n ');
+      };
+      paint();
+
+      const show = (diagram: boolean) => {
+        view.hidden = !diagram;
+        editor.hidden = diagram;
+        tabDiagram.setAttribute('aria-selected', String(diagram));
+        tabCode.setAttribute('aria-selected', String(!diagram));
+        if (diagram) {
+          if (block.source !== block.rendered) renderBlock(block);
+          return;
+        }
+        input.focus();
+        if (!highlight) {
+          getHighlighter().then((h) => {
+            highlight = h;
+            paint();
+            editor.classList.add('highlighted');
+          });
+        }
+      };
+      tabDiagram.addEventListener('click', () => show(true));
+      tabCode.addEventListener('click', () => show(false));
+
+      let timer: number | undefined;
+      input.addEventListener('input', () => {
+        block.source = input.value;
+        paint();
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => checkBlock(block), CHECK_DELAY_MS);
+      });
+      // Tab inserts indentation instead of moving focus.
+      input.addEventListener('keydown', (e) => {
+        if (e.key !== 'Tab' || e.shiftKey) return;
+        e.preventDefault();
+        input.setRangeText('  ', input.selectionStart, input.selectionEnd, 'end');
+        input.dispatchEvent(new Event('input'));
+      });
+
+      show(true);
+    });
+
+    await renderAll();
+
+    // Re-render when the theme button flips data-theme, or the OS theme changes.
+    new MutationObserver(renderAll).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (!document.documentElement.dataset.theme) renderAll();
+    });
+  }
+</script>
+
+<style is:global>
+  .mermaid-block { margin: 1.5em 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: hidden; }
+  .mermaid-tabs { display: flex; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--code-bg); }
+  .mermaid-tabs button { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
+  .mermaid-tabs button:hover { color: var(--accent); }
+  .mermaid-tabs button[aria-selected="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  .mermaid-view { padding: 16px; overflow-x: auto; text-align: center; }
+  .mermaid-view svg { max-width: 100%; height: auto; }
+
+  /* Overlay editor: pre and textarea occupy the same grid cell. The pre sets
+     the height and sits on top (clicks pass through to the textarea), so the
+     selection highlight shows behind the coloured text, not over it. */
+  .mermaid-editor { display: grid; background: var(--code-bg); }
+  .mermaid-editor > .mermaid-code,
+  .mermaid-editor > textarea {
+    grid-area: 1 / 1;
+    margin: 0;
+    padding: 14px 16px;
+    border: none;
+    border-radius: 0;
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    tab-size: 2;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    letter-spacing: normal;
+    box-sizing: border-box;
+  }
+  .mermaid-editor > .mermaid-code { position: relative; z-index: 1; background: none; pointer-events: none; overflow: hidden; min-height: 8em; }
+  .mermaid-editor > .mermaid-code code { font: inherit; background: none; padding: 0; }
+  .mermaid-editor > textarea { width: 100%; height: 100%; resize: none; overflow: hidden; background: transparent; color: var(--text); caret-color: var(--text); outline: none; }
+  /* Once Shiki has coloured the pre, hide the textarea's own glyphs. */
+  .mermaid-editor.highlighted > textarea { color: transparent; }
+  .mermaid-editor > textarea::selection { background: var(--accent-soft); color: transparent; }
+  .mermaid-editor:focus-within { box-shadow: inset 0 0 0 2px var(--accent-soft); }
+
+  /* Shiki dual-theme colours: light is inline, dark comes from --shiki-dark. */
+  :root[data-theme="dark"] .mermaid-code span { color: var(--shiki-dark) !important; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .mermaid-code span { color: var(--shiki-dark) !important; }
+  }
+
+  .mermaid-editor[hidden], .mermaid-view[hidden], .mermaid-error[hidden] { display: none; }
+  .mermaid-error { margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--danger-soft); color: var(--danger); font-family: var(--mono); font-size: 0.85rem; white-space: pre-wrap; }
+</style>

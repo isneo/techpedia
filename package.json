@@ -10,7 +10,11 @@
     "check": "astro check"
   },
   "dependencies": {
-    "astro": "^7.4.13"
+    "@shikijs/langs": "^4.6.0",
+    "@shikijs/themes": "^4.6.0",
+    "astro": "^7.4.13",
+    "mermaid": "^12.4.1",
+    "shiki": "^4.6.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
