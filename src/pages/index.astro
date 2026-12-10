@@ -1,0 +1,40 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/url';
+
+const concepts = (await getCollection('concepts')).sort(
+  (a, b) => b.data.updated.getTime() - a.data.updated.getTime(),
+);
+
+// Group by top-level category so the index mirrors the category path.
+const groups = new Map<string, typeof concepts>();
+for (const c of concepts) {
+  const top = c.data.category.split('/')[0];
+  groups.set(top, [...(groups.get(top) ?? []), c]);
+}
+---
+<Base title="Techpedia">
+  <section class="hero">
+    <h1>Techpedia</h1>
+    <p>技术概念知识库：是什么、和谁相关、怎么选、内部怎么运转。共 {concepts.length} 张概念卡。</p>
+  </section>
+
+  {[...groups.entries()].map(([group, items]) => (
+    <section>
+      <h2>{group}</h2>
+      <div class="grid">
+        {items.map((c) => (
+          <a class="card" href={url(`concepts/${c.id}/`)}>
+            <h3>{c.data.title}</h3>
+            <p>{c.data.summary}</p>
+            <p>
+              <span class="tag">{c.data.kind}</span>
+              <span class={`tag ${c.data.status === 'reviewed' ? 'ok' : c.data.status === 'stale' ? 'warn' : ''}`}>{c.data.status}</span>
+            </p>
+          </a>
+        ))}
+      </div>
+    </section>
+  ))}
+</Base>

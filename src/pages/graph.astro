@@ -1,0 +1,121 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/url';
+import { RELATION_TYPES } from '../content.config';
+
+const concepts = await getCollection('concepts');
+const ids = new Set(concepts.map((c) => c.id));
+
+const nodes = concepts.map((c) => ({
+  id: c.id, title: c.data.title, category: c.data.category.split('/')[0],
+  href: url(`concepts/${c.id}/`), ghost: false,
+}));
+const edges: { source: string; target: string; type: string }[] = [];
+const ghosts = new Set<string>();
+for (const c of concepts) {
+  for (const r of c.data.related) {
+    edges.push({ source: c.id, target: r.target, type: r.type });
+    if (!ids.has(r.target)) ghosts.add(r.target);
+  }
+}
+for (const g of ghosts) nodes.push({ id: g, title: g, category: '', href: '', ghost: true });
+
+const data = JSON.stringify({ nodes, edges, types: RELATION_TYPES });
+---
+<Base title="图谱 · Techpedia" description="概念之间的类型化关系图谱">
+  <section class="hero">
+    <h1>概念图谱</h1>
+    <p>{concepts.length} 张卡，{edges.length} 条关系。虚线节点是已被引用但尚未建卡的概念。点击图例可筛选关系类型。</p>
+  </section>
+  <div id="legend" class="legend"></div>
+  <svg id="graph" viewBox="0 0 1000 620" role="img" aria-label="概念关系图"></svg>
+  <script id="graph-data" type="application/json" set:html={data} />
+  <script is:inline>
+    (function () {
+      var d = JSON.parse(document.getElementById('graph-data').textContent);
+      var W = 1000, H = 620, NS = 'http://www.w3.org/2000/svg';
+      var palette = ['#a54e70', '#3a6b8e', '#237853', '#95601b', '#7a5aa6', '#b4233c'];
+      var cats = Array.from(new Set(d.nodes.map(function (n) { return n.category; }).filter(Boolean)));
+      var relColor = {};
+      d.types.forEach(function (t, i) { relColor[t] = palette[i % palette.length]; });
+      var active = {};
+      d.types.forEach(function (t) { active[t] = true; });
+
+      var byId = {};
+      d.nodes.forEach(function (n, i) {
+        n.x = W / 2 + Math.cos(i * 2.4) * 180; n.y = H / 2 + Math.sin(i * 2.4) * 180;
+        n.vx = 0; n.vy = 0; byId[n.id] = n;
+      });
+      var links = d.edges.filter(function (e) { return byId[e.source] && byId[e.target]; });
+
+      // Small force simulation: repulsion, spring links, centering.
+      for (var step = 0; step < 300; step++) {
+        var alpha = 1 - step / 300;
+        for (var i = 0; i < d.nodes.length; i++) {
+          for (var j = i + 1; j < d.nodes.length; j++) {
+            var a = d.nodes[i], b = d.nodes[j];
+            var dx = a.x - b.x, dy = a.y - b.y, dist2 = dx * dx + dy * dy + 0.01, dist = Math.sqrt(dist2);
+            var f = 9000 / dist2 * alpha;
+            a.vx += dx / dist * f; a.vy += dy / dist * f; b.vx -= dx / dist * f; b.vy -= dy / dist * f;
+          }
+        }
+        links.forEach(function (l) {
+          var a = byId[l.source], b = byId[l.target];
+          var dx = b.x - a.x, dy = b.y - a.y, dist = Math.sqrt(dx * dx + dy * dy) + 0.01;
+          var f = (dist - 140) * 0.02 * alpha;
+          a.vx += dx / dist * f; a.vy += dy / dist * f; b.vx -= dx / dist * f; b.vy -= dy / dist * f;
+        });
+        d.nodes.forEach(function (n) {
+          n.vx += (W / 2 - n.x) * 0.004 * alpha; n.vy += (H / 2 - n.y) * 0.004 * alpha;
+          n.x = Math.max(60, Math.min(W - 60, n.x + n.vx)); n.y = Math.max(40, Math.min(H - 40, n.y + n.vy));
+          n.vx *= 0.6; n.vy *= 0.6;
+        });
+      }
+
+      var svg = document.getElementById('graph');
+      function el(name, attrs, parent) {
+        var e = document.createElementNS(NS, name);
+        Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+        (parent || svg).appendChild(e); return e;
+      }
+      var edgeEls = links.map(function (l) {
+        var a = byId[l.source], b = byId[l.target];
+        var g = el('g', {});
+        el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: relColor[l.type], 'stroke-width': 2, opacity: 0.75 }, g);
+        var t = el('text', { x: (a.x + b.x) / 2, y: (b.y + a.y) / 2 - 5, 'text-anchor': 'middle', 'font-size': 11, fill: relColor[l.type] }, g);
+        t.textContent = l.type;
+        return { g: g, type: l.type };
+      });
+      d.nodes.forEach(function (n) {
+        var color = n.ghost ? '#8a8578' : palette[cats.indexOf(n.category) % palette.length];
+        var g = el('g', { style: n.href ? 'cursor:pointer' : '' });
+        el('circle', {
+          cx: n.x, cy: n.y, r: 22, fill: n.ghost ? 'none' : color, 'fill-opacity': 0.9,
+          stroke: color, 'stroke-width': 2, 'stroke-dasharray': n.ghost ? '5 4' : ''
+        }, g);
+        var t = el('text', { x: n.x, y: n.y + 38, 'text-anchor': 'middle', 'font-size': 13, fill: 'currentColor' }, g);
+        t.textContent = n.title;
+        if (n.href) g.addEventListener('click', function () { location.href = n.href; });
+      });
+
+      var legend = document.getElementById('legend');
+      d.types.forEach(function (t) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'legend-item'; b.textContent = t;
+        b.style.borderColor = relColor[t];
+        b.addEventListener('click', function () {
+          active[t] = !active[t];
+          b.style.opacity = active[t] ? 1 : 0.35;
+          edgeEls.forEach(function (e) { e.g.style.display = active[e.type] ? '' : 'none'; });
+        });
+        legend.appendChild(b);
+      });
+    })();
+  </script>
+  <style>
+    #graph { width: 100%; height: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; color: var(--text); }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+    .legend-item { background: var(--surface); color: var(--text); border: 2px solid var(--border); border-radius: 999px; padding: 2px 12px; font-size: 0.8rem; cursor: pointer; }
+  </style>
+</Base>

@@ -1,0 +1,57 @@
+---
+import '../styles/global.css';
+import { url } from '../lib/url';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+const { title, description = 'Techpedia：技术概念知识库' } = Astro.props;
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content={description} />
+    <title>{title}</title>
+    <script is:inline>
+      try {
+        var t = localStorage.getItem('theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href={url()}>Techpedia</a>
+      <nav>
+        <a href={url()}>概念</a>
+        <a href={url('graph/')}>图谱</a>
+        <button id="theme-toggle" type="button" aria-label="切换深浅色">◐</button>
+      </nav>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <script is:inline>
+      document.getElementById('theme-toggle').addEventListener('click', function () {
+        var root = document.documentElement;
+        var dark = root.dataset.theme === 'dark' ||
+          (!root.dataset.theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var next = dark ? 'light' : 'dark';
+        root.dataset.theme = next;
+        try { localStorage.setItem('theme', next); } catch (e) {}
+      });
+    </script>
+    <style>
+      .top { display: flex; justify-content: space-between; align-items: center; max-width: 1140px; margin: 0 auto; padding: 16px 32px; border-bottom: 1px solid var(--border); }
+      .brand { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; color: var(--text); border: none; }
+      nav { display: flex; gap: 16px; align-items: center; }
+      nav a { border: none; color: var(--muted); }
+      nav a:hover { color: var(--accent); }
+      #theme-toggle { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 999px; width: 32px; height: 32px; cursor: pointer; }
+      @media (max-width: 720px) { .top { padding: 12px 16px; } }
+    </style>
+  </body>
+</html>

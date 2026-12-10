@@ -1,0 +1,79 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { url } from '../../lib/url';
+
+export async function getStaticPaths() {
+  const all = await getCollection('concepts');
+  return all.map((entry) => ({ params: { id: entry.id }, props: { entry, all } }));
+}
+
+const { entry, all } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+const byId = new Map(all.map((c) => [c.id, c]));
+
+// Forward relations declared on this card.
+const outgoing = d.related.map((r) => ({ ...r, card: byId.get(r.target) }));
+// Backlinks: other cards that point at this one.
+const incoming = all.flatMap((c) =>
+  c.data.related
+    .filter((r) => r.target === entry.id)
+    .map((r) => ({ type: r.type, card: c })),
+);
+const fmt = (date: Date) => date.toISOString().slice(0, 10);
+---
+<Base title={`${d.title} · Techpedia`} description={d.summary}>
+  <article>
+    <header class="hero">
+      <p class="meta">{d.category}</p>
+      <h1>{d.title}</h1>
+      <p>{d.summary}</p>
+      <p>
+        <span class="tag">{d.kind}</span>
+        <span class={`tag ${d.status === 'reviewed' ? 'ok' : d.status === 'stale' ? 'warn' : ''}`}>{d.status}</span>
+        {d.tags.map((t) => <span class="tag">#{t}</span>)}
+      </p>
+      {d.aliases.length > 0 && <p class="meta">别名：{d.aliases.join(' / ')}</p>}
+      <p class="meta">更新于 {fmt(d.updated)}</p>
+    </header>
+
+    <Content />
+
+    {outgoing.length > 0 && (
+      <section>
+        <h2>相关概念</h2>
+        <ul>
+          {outgoing.map((r) => (
+            <li>
+              <span class="rel">{r.type}</span>
+              {r.card ? <a href={url(`concepts/${r.card.id}/`)}>{r.card.data.title}</a> : <span>{r.target}（尚未建卡）</span>}
+              {r.note && <span class="meta"> · {r.note}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {incoming.length > 0 && (
+      <section>
+        <h2>被这些概念引用</h2>
+        <ul>
+          {incoming.map((r) => (
+            <li>
+              <span class="rel">{r.type}</span>
+              <a href={url(`concepts/${r.card.id}/`)}>{r.card.data.title}</a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {d.sources.length > 0 && (
+      <section>
+        <h2>来源</h2>
+        <ul>{d.sources.map((s) => <li><a href={s}>{s}</a></li>)}</ul>
+      </section>
+    )}
+  </article>
+</Base>
