@@ -1,0 +1,55 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/url';
+import { formatSpan, formatYear, KIND_LABEL } from '../lib/years';
+
+// Every person and event with a start year, drawn as bars on one shared axis,
+// so overlaps (who lived through which event) are visible at a glance.
+const entries = (await getCollection('humanities'))
+  .filter((e) => e.data.kind !== 'place' && e.data.start !== undefined)
+  .sort((a, b) => a.data.start! - b.data.start!);
+
+const min = entries.length ? Math.min(...entries.map((e) => e.data.start!)) : 0;
+const max = entries.length ? Math.max(...entries.map((e) => e.data.end ?? e.data.start!)) : 0;
+const range = Math.max(max - min, 1);
+const pos = (y: number) => ((y - min) / range) * 100;
+---
+<Base title="时间线 · Techpedia" description="人物与事件的时间线">
+  <section class="hero">
+    <h1>时间线</h1>
+    <p>有年份的人物和事件按起始年排列，横条位置对齐到同一时间轴，重叠部分就是同时代。{entries.length > 0 && `范围：${formatYear(min)} – ${formatYear(max)}。`}</p>
+  </section>
+  {entries.length === 0 ? <p>还没有带年份的人物或事件卡。</p> : (
+    <ol class="tl">
+      {entries.map((e) => {
+        const s = e.data.start!;
+        const end = e.data.end ?? s;
+        return (
+          <li>
+            <a href={url(`humanities/${e.id}/`)}>
+              <span class="label"><span class={`kind ${e.data.kind}`}>{KIND_LABEL[e.data.kind]}</span>{e.data.title}</span>
+              <span class="track">
+                <span class={`bar ${e.data.kind}`} style={`left:${pos(s)}%;width:max(${pos(end) - pos(s)}%, 6px)`}></span>
+              </span>
+              <span class="span meta">{formatSpan(e.data.start, e.data.end)}</span>
+            </a>
+          </li>
+        );
+      })}
+    </ol>
+  )}
+  <style>
+    .tl { list-style: none; padding: 0; margin: 1em 0; }
+    .tl li a { display: grid; grid-template-columns: 200px 1fr 170px; gap: 12px; align-items: center; padding: 6px 0; border: none; color: var(--text); border-bottom: 1px solid var(--border); }
+    .tl li a:hover { color: var(--accent); }
+    .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .kind { font-size: 0.78rem; padding: 0 6px; margin-right: 6px; border-radius: 999px; background: var(--note-soft); color: var(--note); }
+    .kind.event { background: var(--warn-soft); color: var(--warn); }
+    .track { position: relative; height: 10px; background: var(--surface); border-radius: 999px; }
+    .bar { position: absolute; top: 0; height: 10px; border-radius: 999px; background: var(--note); }
+    .bar.event { background: var(--warn); }
+    .span { text-align: right; font-size: 0.88rem; }
+    @media (max-width: 720px) { .tl li a { grid-template-columns: 1fr; gap: 4px; } .span { text-align: left; } }
+  </style>
+</Base>

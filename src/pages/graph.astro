@@ -2,31 +2,43 @@
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import { url } from '../lib/url';
-import { RELATION_TYPES } from '../content.config';
+import { RELATION_TYPES, ENTRY_RELATION_TYPES } from '../content.config';
+import { KIND_LABEL } from '../lib/years';
 
 const concepts = await getCollection('concepts');
-const ids = new Set(concepts.map((c) => c.id));
+const humanities = await getCollection('humanities');
+const ids = new Set([...concepts.map((c) => c.id), ...humanities.map((e) => e.id)]);
 
-const nodes = concepts.map((c) => ({
-  id: c.id, title: c.data.title, category: c.data.category.split('/')[0],
-  href: url(`concepts/${c.id}/`), ghost: false,
-}));
+// Tech concepts are colored by top-level category, humanities entries by kind.
+const nodes = [
+  ...concepts.map((c) => ({
+    id: c.id, title: c.data.title, category: c.data.category.split('/')[0],
+    href: url(`concepts/${c.id}/`), ghost: false,
+  })),
+  ...humanities.map((e) => ({
+    id: e.id, title: e.data.title, category: KIND_LABEL[e.data.kind],
+    href: url(`humanities/${e.id}/`), ghost: false,
+  })),
+];
 const edges: { source: string; target: string; type: string }[] = [];
 const ghosts = new Set<string>();
-for (const c of concepts) {
+for (const c of [...concepts, ...humanities]) {
   for (const r of c.data.related) {
     edges.push({ source: c.id, target: r.target, type: r.type });
     if (!ids.has(r.target)) ghosts.add(r.target);
   }
 }
+// Only show legend entries for relation types that are actually used.
+const usedTypes = new Set(edges.map((e) => e.type));
+const types = [...new Set([...RELATION_TYPES, ...ENTRY_RELATION_TYPES])].filter((t) => usedTypes.has(t));
 for (const g of ghosts) nodes.push({ id: g, title: g, category: '', href: '', ghost: true });
 
-const data = JSON.stringify({ nodes, edges, types: RELATION_TYPES });
+const data = JSON.stringify({ nodes, edges, types });
 ---
 <Base title="图谱 · Techpedia" description="概念之间的类型化关系图谱">
   <section class="hero">
     <h1>概念图谱</h1>
-    <p>{concepts.length} 张卡，{edges.length} 条关系。虚线节点是已被引用但尚未建卡的概念。点击图例可筛选关系类型。</p>
+    <p>{concepts.length + humanities.length} 张卡，{edges.length} 条关系。虚线节点是已被引用但尚未建卡的概念。点击图例可筛选关系类型。</p>
   </section>
   <div id="legend" class="legend"></div>
   <svg id="graph" viewBox="0 0 1000 620" role="img" aria-label="概念关系图"></svg>
@@ -35,7 +47,7 @@ const data = JSON.stringify({ nodes, edges, types: RELATION_TYPES });
     (function () {
       var d = JSON.parse(document.getElementById('graph-data').textContent);
       var W = 1000, H = 620, NS = 'http://www.w3.org/2000/svg';
-      var palette = ['#a54e70', '#3a6b8e', '#237853', '#95601b', '#7a5aa6', '#b4233c'];
+      var palette = ['#a54e70', '#3a6b8e', '#237853', '#95601b', '#7a5aa6', '#b4233c', '#2f7f86', '#6b6558'];
       var cats = Array.from(new Set(d.nodes.map(function (n) { return n.category; }).filter(Boolean)));
       var relColor = {};
       d.types.forEach(function (t, i) { relColor[t] = palette[i % palette.length]; });

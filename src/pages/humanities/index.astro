@@ -1,0 +1,39 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { url } from '../../lib/url';
+import { formatSpan, KIND_LABEL } from '../../lib/years';
+
+const entries = (await getCollection('humanities')).sort(
+  (a, b) => b.data.updated.getTime() - a.data.updated.getTime(),
+);
+const kinds = ['person', 'place', 'event'] as const;
+---
+<Base title="人文 · Techpedia" description="人物、地方、历史事件卡片">
+  <section class="hero">
+    <h1>人文</h1>
+    <p>人物、地方、历史事件：是谁、在哪、发生了什么、影响了什么。共 {entries.length} 张卡。<a href={url('timeline/')}>按时间线浏览</a></p>
+  </section>
+
+  {kinds.map((k) => {
+    const items = entries.filter((e) => e.data.kind === k);
+    return items.length > 0 && (
+      <section>
+        <h2>{KIND_LABEL[k]}</h2>
+        <div class="grid">
+          {items.map((e) => (
+            <a class="card" href={url(`humanities/${e.id}/`)}>
+              <h3>{e.data.title}</h3>
+              <p>{e.data.summary}</p>
+              <p>
+                {e.data.era && <span class="tag">{e.data.era}</span>}
+                {(e.data.start !== undefined || e.data.end !== undefined) && <span class="tag">{formatSpan(e.data.start, e.data.end)}</span>}
+                <span class={`tag ${e.data.status === 'reviewed' ? 'ok' : e.data.status === 'stale' ? 'warn' : ''}`}>{e.data.status}</span>
+              </p>
+            </a>
+          ))}
+        </div>
+      </section>
+    );
+  })}
+</Base>

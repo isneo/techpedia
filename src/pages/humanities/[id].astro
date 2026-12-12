@@ -1,0 +1,98 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import MermaidBlocks from '../../components/MermaidBlocks.astro';
+import { url } from '../../lib/url';
+import { formatSpan, KIND_LABEL, SPAN_LABEL } from '../../lib/years';
+
+export async function getStaticPaths() {
+  const all = await getCollection('humanities');
+  const concepts = await getCollection('concepts');
+  return all.map((entry) => ({ params: { id: entry.id }, props: { entry, all, concepts } }));
+}
+
+const { entry, all, concepts } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+
+// Relation targets may be humanities entries or tech concepts.
+const titles = new Map<string, { title: string; href: string }>();
+for (const c of concepts) titles.set(c.id, { title: c.data.title, href: url(`concepts/${c.id}/`) });
+for (const e of all) titles.set(e.id, { title: e.data.title, href: url(`humanities/${e.id}/`) });
+
+const outgoing = d.related.map((r) => ({ ...r, card: titles.get(r.target) }));
+const incoming = all.flatMap((e) =>
+  e.data.related.filter((r) => r.target === entry.id).map((r) => ({ type: r.type, note: r.note, e })),
+);
+const span = formatSpan(d.start, d.end);
+const fmt = (date: Date) => date.toISOString().slice(0, 10);
+---
+<Base title={`${d.title} · Techpedia`} description={d.summary}>
+  <article>
+    <header class="hero">
+      <p class="meta">{KIND_LABEL[d.kind]} · {d.category}</p>
+      <h1>{d.title}</h1>
+      <p>{d.summary}</p>
+      <p>
+        <span class={`tag ${d.status === 'reviewed' ? 'ok' : d.status === 'stale' ? 'warn' : ''}`}>{d.status}</span>
+        {d.tags.map((t) => <span class="tag">#{t}</span>)}
+      </p>
+      <table class="facts">
+        <tbody>
+          {span && <tr><th>{SPAN_LABEL[d.kind]}</th><td>{span}{d.period && `（${d.period}）`}</td></tr>}
+          {!span && d.period && <tr><th>{SPAN_LABEL[d.kind]}</th><td>{d.period}</td></tr>}
+          {d.era && <tr><th>时代</th><td>{d.era}</td></tr>}
+          {d.region && <tr><th>地域</th><td>{d.region}</td></tr>}
+          {d.coords && <tr><th>坐标</th><td><a href={`https://www.openstreetmap.org/?mlat=${d.coords.lat}&mlon=${d.coords.lng}#map=8/${d.coords.lat}/${d.coords.lng}`}>{d.coords.lat}, {d.coords.lng}</a></td></tr>}
+          {d.aliases.length > 0 && <tr><th>别名</th><td>{d.aliases.join(' / ')}</td></tr>}
+        </tbody>
+      </table>
+      <p class="meta">更新于 {fmt(d.updated)}</p>
+    </header>
+
+    <Content />
+    <MermaidBlocks />
+
+    {outgoing.length > 0 && (
+      <section>
+        <h2>关联</h2>
+        <ul>
+          {outgoing.map((r) => (
+            <li>
+              <span class="rel">{r.type}</span>
+              {r.card ? <a href={r.card.href}>{r.card.title}</a> : <span>{r.target}（尚未建卡）</span>}
+              {r.note && <span class="meta"> · {r.note}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {incoming.length > 0 && (
+      <section>
+        <h2>被这些卡引用</h2>
+        <ul>
+          {incoming.map((r) => (
+            <li>
+              <span class="rel">{r.type}</span>
+              <a href={url(`humanities/${r.e.id}/`)}>{r.e.data.title}</a>
+              {r.note && <span class="meta"> · {r.note}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    {d.sources.length > 0 && (
+      <section>
+        <h2>来源</h2>
+        <ul>{d.sources.map((s) => <li><a href={s}>{s}</a></li>)}</ul>
+      </section>
+    )}
+  </article>
+  <style>
+    .facts { margin: 0.8em 0; border-collapse: collapse; font-size: 0.95rem; }
+    .facts th { text-align: left; color: var(--muted); font-weight: normal; padding: 2px 16px 2px 0; white-space: nowrap; border: none; background: none; }
+    .facts td { padding: 2px 0; border: none; }
+  </style>
+</Base>
