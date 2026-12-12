@@ -41,6 +41,9 @@ related:
   - target: albert-camus
     type: influenced
     note: 加缪在《西西弗神话》和《反抗者》中专门讨论尼采，接过了「上帝死后如何肯定生命」的问题，但拒绝把它引向超人和权力
+  - target: hermann-hesse
+    type: influenced
+    note: 青年黑塞在书店当学徒时读尼采，「成为你自己」成了他一生作品的主题
   - target: lu-xun
     type: influenced
     note: 青年鲁迅在《文化偏至论》中以「尼佉」之名推崇其个人主义，1920 年翻译过《查拉图斯特拉》序言
