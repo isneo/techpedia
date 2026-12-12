@@ -7,12 +7,12 @@ import { formatSpan, KIND_LABEL } from '../../lib/years';
 const entries = (await getCollection('humanities')).sort(
   (a, b) => b.data.updated.getTime() - a.data.updated.getTime(),
 );
-const kinds = ['person', 'place', 'event'] as const;
+const kinds = ['person', 'work', 'event', 'place'] as const;
 ---
 <Base title="人文 · Techpedia" description="人物、地方、历史事件卡片">
   <section class="hero">
     <h1>人文</h1>
-    <p>人物、地方、历史事件：是谁、在哪、发生了什么、影响了什么。共 {entries.length} 张卡。<a href={url('timeline/')}>按时间线浏览</a></p>
+    <p>人物、作品、历史事件、地方：是谁、写了什么、发生了什么、在哪、影响了什么。共 {entries.length} 张卡。<a href={url('timeline/')}>按时间线浏览</a></p>
   </section>
 
   {kinds.map((k) => {

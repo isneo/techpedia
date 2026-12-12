@@ -18,7 +18,7 @@ const pos = (y: number) => ((y - min) / range) * 100;
 <Base title="时间线 · Techpedia" description="人物与事件的时间线">
   <section class="hero">
     <h1>时间线</h1>
-    <p>有年份的人物和事件按起始年排列，横条位置对齐到同一时间轴，重叠部分就是同时代。{entries.length > 0 && `范围：${formatYear(min)} – ${formatYear(max)}。`}</p>
+    <p>有年份的人物、事件和作品按起始年排列，横条位置对齐到同一时间轴，重叠部分就是同时代。{entries.length > 0 && `范围：${formatYear(min)} – ${formatYear(max)}。`}</p>
   </section>
   {entries.length === 0 ? <p>还没有带年份的人物或事件卡。</p> : (
     <ol class="tl">
@@ -46,6 +46,8 @@ const pos = (y: number) => ((y - min) / range) * 100;
     .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .kind { font-size: 0.78rem; padding: 0 6px; margin-right: 6px; border-radius: 999px; background: var(--note-soft); color: var(--note); }
     .kind.event { background: var(--warn-soft); color: var(--warn); }
+    .kind.work { background: var(--ok-soft); color: var(--ok); }
+    .bar.work { background: var(--ok); }
     .track { position: relative; height: 10px; background: var(--surface); border-radius: 999px; }
     .bar { position: absolute; top: 0; height: 10px; border-radius: 999px; background: var(--note); }
     .bar.event { background: var(--warn); }

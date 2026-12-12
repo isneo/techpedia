@@ -24,6 +24,7 @@ const outgoing = d.related.map((r) => ({ ...r, card: titles.get(r.target) }));
 const incoming = all.flatMap((e) =>
   e.data.related.filter((r) => r.target === entry.id).map((r) => ({ type: r.type, note: r.note, e })),
 );
+const authors = outgoing.filter((r) => r.type === 'written-by');
 const span = formatSpan(d.start, d.end);
 const fmt = (date: Date) => date.toISOString().slice(0, 10);
 ---
@@ -39,6 +40,13 @@ const fmt = (date: Date) => date.toISOString().slice(0, 10);
       </p>
       <table class="facts">
         <tbody>
+          {authors.length > 0 && (
+            <tr><th>作者</th><td>
+              {authors.map((a, i) => (
+                <Fragment>{i > 0 && '、'}{a.card ? <a href={a.card.href}>{a.card.title}</a> : <span>{a.target}</span>}</Fragment>
+              ))}
+            </td></tr>
+          )}
           {span && <tr><th>{SPAN_LABEL[d.kind]}</th><td>{span}{d.period && `（${d.period}）`}</td></tr>}
           {!span && d.period && <tr><th>{SPAN_LABEL[d.kind]}</th><td>{d.period}</td></tr>}
           {d.era && <tr><th>时代</th><td>{d.era}</td></tr>}

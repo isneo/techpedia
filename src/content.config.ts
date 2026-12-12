@@ -48,6 +48,9 @@ export const ENTRY_RELATION_TYPES = [
   'kin',             // 人物 ↔ 人物，亲属
   'led-to',          // 事件 → 事件，A 导致 B
   'part-of',         // 地方 → 地方、事件 → 事件
+  'written-by',      // 作品 → 人物
+  'set-in',          // 作品 → 地方，故事或内容的发生地
+  'about',           // 作品 → 人物、事件、地方，作品写的对象
   'related',
 ] as const;
 
@@ -67,7 +70,7 @@ const humanities = defineCollection({
       title: z.string(),
       summary: z.string(),
       aliases: z.array(z.string()).default([]),
-      kind: z.enum(['person', 'place', 'event']),
+      kind: z.enum(['person', 'place', 'event', 'work']),
       category: z.string().regex(/^[a-z0-9-]+(\/[a-z0-9-]+)*$/, 'category must be a lowercase path like literature/china/song'),
       tags: z.array(z.string()).default([]),
       era: z.string().optional(),

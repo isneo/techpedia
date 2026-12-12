@@ -9,5 +9,5 @@ export function formatSpan(start?: number, end?: number): string {
   return formatYear((start ?? end)!);
 }
 
-export const KIND_LABEL: Record<string, string> = { person: '人物', place: '地方', event: '事件' };
-export const SPAN_LABEL: Record<string, string> = { person: '生卒', place: '建置', event: '时间' };
+export const KIND_LABEL: Record<string, string> = { person: '人物', place: '地方', event: '事件', work: '作品' };
+export const SPAN_LABEL: Record<string, string> = { person: '生卒', place: '建置', event: '时间', work: '出版' };
